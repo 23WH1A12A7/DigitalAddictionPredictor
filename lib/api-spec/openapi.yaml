@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI-Based Digital Addiction Predictor API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: prediction
+    description: Addiction prediction and analysis
 paths:
   /healthz:
     get:
@@ -24,6 +25,73 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /predict:
+    post:
+      operationId: predictAddiction
+      tags: [prediction]
+      summary: Predict digital addiction level
+      description: Analyzes behavioral data and predicts addiction severity using ML
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BehaviorInput"
+      responses:
+        "200":
+          description: Prediction result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictionResult"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /analyze-trends:
+    post:
+      operationId: analyzeTrends
+      tags: [prediction]
+      summary: Analyze usage trends and forecast
+      description: Performs time-series analysis and forecasts future addiction risk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrendInput"
+      responses:
+        "200":
+          description: Trend analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendResult"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /sample-data:
+    get:
+      operationId: getSampleData
+      tags: [prediction]
+      summary: Get sample behavioral data
+      description: Returns example data for demonstration purposes
+      responses:
+        "200":
+          description: Sample data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleDataResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +102,216 @@ components:
       required:
         - status
 
+    BehaviorInput:
+      type: object
+      properties:
+        screenTimeHours:
+          type: number
+          description: Total daily screen time in hours
+        socialMediaHours:
+          type: number
+          description: Daily social media usage in hours
+        gamingHours:
+          type: number
+          description: Daily gaming time in hours
+        sleepHours:
+          type: number
+          description: Average sleep duration in hours
+        wakeUpCount:
+          type: integer
+          description: Number of times waking up to check phone at night
+        appsCheckedPerHour:
+          type: number
+          description: Average app checks per hour
+        lateNightUsage:
+          type: boolean
+          description: Whether user uses phone after 11 PM regularly
+        age:
+          type: integer
+          description: User age in years
+        notificationsPerDay:
+          type: integer
+          description: Average notifications received per day
+        streamingHours:
+          type: number
+          description: Daily video streaming in hours
+      required:
+        - screenTimeHours
+        - socialMediaHours
+        - gamingHours
+        - sleepHours
+        - wakeUpCount
+        - appsCheckedPerHour
+        - lateNightUsage
+        - age
+        - notificationsPerDay
+        - streamingHours
+
+    PredictionResult:
+      type: object
+      properties:
+        addictionLevel:
+          type: string
+          enum: [low, moderate, high, severe]
+          description: Predicted addiction level
+        riskScore:
+          type: number
+          description: Risk score from 0 to 100
+        confidenceScore:
+          type: number
+          description: Model confidence from 0 to 1
+        contributingFactors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Factor"
+        recommendations:
+          type: array
+          items:
+            type: string
+        featureImportances:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeatureImportance"
+        alert:
+          type: string
+          description: Alert message if addiction level is high or severe
+      required:
+        - addictionLevel
+        - riskScore
+        - confidenceScore
+        - contributingFactors
+        - recommendations
+        - featureImportances
+
+    Factor:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: number
+        severity:
+          type: string
+          enum: [low, moderate, high]
+      required:
+        - name
+        - value
+        - severity
+
+    FeatureImportance:
+      type: object
+      properties:
+        feature:
+          type: string
+        importance:
+          type: number
+      required:
+        - feature
+        - importance
+
+    TrendInput:
+      type: object
+      properties:
+        weeklyData:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyUsage"
+          description: Historical daily usage data (at least 7 days)
+      required:
+        - weeklyData
+
+    DailyUsage:
+      type: object
+      properties:
+        date:
+          type: string
+          description: ISO date string
+        screenTimeHours:
+          type: number
+        socialMediaHours:
+          type: number
+        sleepHours:
+          type: number
+        riskScore:
+          type: number
+      required:
+        - date
+        - screenTimeHours
+        - socialMediaHours
+        - sleepHours
+
+    TrendResult:
+      type: object
+      properties:
+        trend:
+          type: string
+          enum: [improving, stable, worsening]
+        forecastedRisk:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForecastPoint"
+        weeklyAverage:
+          type: object
+          properties:
+            screenTimeHours:
+              type: number
+            socialMediaHours:
+              type: number
+            sleepHours:
+              type: number
+            riskScore:
+              type: number
+          required:
+            - screenTimeHours
+            - socialMediaHours
+            - sleepHours
+            - riskScore
+        insights:
+          type: array
+          items:
+            type: string
+      required:
+        - trend
+        - forecastedRisk
+        - weeklyAverage
+        - insights
+
+    ForecastPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        predictedRiskScore:
+          type: number
+        lower:
+          type: number
+        upper:
+          type: number
+      required:
+        - date
+        - predictedRiskScore
+        - lower
+        - upper
+
+    SampleDataResponse:
+      type: object
+      properties:
+        behaviorInput:
+          $ref: "#/components/schemas/BehaviorInput"
+        weeklyData:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyUsage"
+      required:
+        - behaviorInput
+        - weeklyData
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+      required:
+        - error

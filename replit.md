@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+AI-Based Digital Addiction Predictor — a full-stack machine learning web application that analyzes behavioral data (screen time, social media usage, sleep patterns) to assess digital addiction risk using Python ML models.
 
 ## Stack
 
@@ -15,82 +15,89 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **Python ML**: scikit-learn (GradientBoostingClassifier), numpy
+- **Frontend**: React + Vite, Recharts, react-hook-form, framer-motion
+
+## Application
+
+### ML Studio (Digital Addiction Predictor)
+
+**Artifact**: `artifacts/ml-studio` at path `/`
+
+Three pages:
+1. **Home** (`/`) — Hero landing page explaining the AI-powered digital addiction prediction system
+2. **Predictor** (`/predictor`) — Input behavioral metrics form → runs GradientBoosting classifier → shows addiction level (low/moderate/high/severe), risk score, contributing factors, feature importances, personalized recommendations
+3. **Trends** (`/trends`) — 14-day historical usage charts → time-series forecasting (linear regression + confidence intervals) → trend direction (improving/stable/worsening), insights
+
+### Python ML Scripts
+
+Located at `artifacts/api-server/src/ml/`:
+- `predict.py` — GradientBoostingClassifier trained on 1000 synthetic behavioral samples. Features: screen time, social media, gaming, sleep, nighttime checks, app check frequency, late night usage, age, notifications, streaming.
+- `analyze_trends.py` — Linear regression trend detection, 7-day risk score forecasting with confidence intervals, automated insight generation.
+
+### API Endpoints
+
+All routes under `/api`:
+- `GET /api/healthz` — Health check
+- `POST /api/predict` — Predict addiction level from behavioral input
+- `POST /api/analyze-trends` — Time-series trend analysis + forecasting
+- `GET /api/sample-data` — Demo data with 14-day behavioral history
+
+Python binary path: `.pythonlibs/bin/python3` (resolved from workspace root)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
+├── artifacts/
+│   ├── api-server/         # Express API server + Python ML scripts
+│   │   └── src/ml/         # predict.py, analyze_trends.py
+│   └── ml-studio/          # React + Vite frontend
+├── lib/
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+├── .pythonlibs/            # Python virtualenv with scikit-learn, numpy
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── tsconfig.json
+└── package.json
 ```
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+- **Always typecheck from the root** — run `pnpm run typecheck`
+- **`emitDeclarationOnly`** — only `.d.ts` files during typecheck
+- **Project references** — dependency order is declared via references arrays
 
 ## Root Scripts
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
+- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
 
 ## Packages
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+Express 5 API server. Routes call Python ML scripts via `child_process.spawn`.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+- Routes: `src/routes/prediction.ts` — calls Python scripts for ML inference
+- Python path resolution: `WORKSPACE_ROOT` (4 levels up from routes dir) + `.pythonlibs/bin/python3`
 
-### `lib/db` (`@workspace/db`)
+### `artifacts/ml-studio` (`@workspace/ml-studio`)
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+React + Vite frontend. Uses React Query hooks from `@workspace/api-client-react`.
 
 ### `lib/api-spec` (`@workspace/api-spec`)
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
 Run codegen: `pnpm --filter @workspace/api-spec run codegen`
 
-### `lib/api-zod` (`@workspace/api-zod`)
+### `lib/db` (`@workspace/db`)
 
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
+Database layer using Drizzle ORM with PostgreSQL.
 
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- Push schema: `pnpm --filter @workspace/db run push`

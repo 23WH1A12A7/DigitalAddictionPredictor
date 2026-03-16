@@ -1,0 +1,21 @@
+packages:
+  "recharts": "Powerful, responsive charts for data visualization"
+  "framer-motion": "Smooth animations and transitions for the dashboard feel"
+  "react-hook-form": "Efficient form state management"
+  "@hookform/resolvers": "Validation resolvers for react-hook-form"
+  "clsx": "Utility for constructing className strings"
+  "tailwind-merge": "Utility to merge tailwind classes safely"
+  "lucide-react": "Beautiful icons for the interface"
+
+images:
+  - path: "artifacts/ml-studio/public/images/hero-bg.png"
+    description: "Abstract dark mode data visualization background. Glowing cyan and purple neural network nodes and data streams on a very dark deep blue background. Tech, AI, cyber aesthetic, clean and professional."
+    aspect_ratio: "16:9"
+  - path: "artifacts/ml-studio/public/images/dashboard-abstract.png"
+    description: "Subtle dark background texture with faint glowing grid lines and soft gradient light leaks in teal and indigo. Minimalist and suited for a dashboard background."
+    aspect_ratio: "16:9"
+
+notes:
+  - Expects the @workspace/api-client-react hooks to be available and functional.
+  - Relying on standard Tailwind classes for UI to ensure custom data-science aesthetic.
+  - Using Recharts for all trend and metric visualizations.
