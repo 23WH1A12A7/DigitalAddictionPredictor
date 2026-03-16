@@ -5,7 +5,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
 import Home from "@/pages/Home";
-import Predictor from "@/pages/Predictor";
+import Dashboard from "@/pages/Dashboard";
+import Checkin from "@/pages/Checkin";
 import Trends from "@/pages/Trends";
 
 const queryClient = new QueryClient({
@@ -21,7 +22,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/predictor" component={Predictor} />
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/checkin" component={Checkin} />
       <Route path="/trends" component={Trends} />
       <Route component={NotFound} />
     </Switch>

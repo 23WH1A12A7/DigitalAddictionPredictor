@@ -7,7 +7,6 @@
  */
 
 export interface DailyUsage {
-  /** ISO date string */
   date: string;
   screenTimeHours: number;
   socialMediaHours: number;

@@ -10,15 +10,11 @@ import type { FeatureImportance } from "./featureImportance";
 import type { PredictionResultAddictionLevel } from "./predictionResultAddictionLevel";
 
 export interface PredictionResult {
-  /** Predicted addiction level */
   addictionLevel: PredictionResultAddictionLevel;
-  /** Risk score from 0 to 100 */
   riskScore: number;
-  /** Model confidence from 0 to 1 */
   confidenceScore: number;
   contributingFactors: Factor[];
   recommendations: string[];
   featureImportances: FeatureImportance[];
-  /** Alert message if addiction level is high or severe */
   alert?: string;
 }

@@ -6,9 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Predicted addiction level
- */
 export type PredictionResultAddictionLevel =
   (typeof PredictionResultAddictionLevel)[keyof typeof PredictionResultAddictionLevel];
 

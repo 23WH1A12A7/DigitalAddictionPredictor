@@ -9,32 +9,44 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface BehaviorInput {
-  /** Total daily screen time in hours */
-  screenTimeHours: number;
-  /** Daily social media usage in hours */
-  socialMediaHours: number;
-  /** Daily gaming time in hours */
-  gamingHours: number;
-  /** Average sleep duration in hours */
-  sleepHours: number;
-  /** Number of times waking up to check phone at night */
-  wakeUpCount: number;
-  /** Average app checks per hour */
-  appsCheckedPerHour: number;
-  /** Whether user uses phone after 11 PM regularly */
-  lateNightUsage: boolean;
-  /** User age in years */
-  age: number;
-  /** Average notifications received per day */
-  notificationsPerDay: number;
-  /** Daily video streaming in hours */
-  streamingHours: number;
+export interface AuthUser {
+  id: string;
+  email?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  profileImageUrl?: string | null;
+}
+
+export interface AuthUserEnvelope {
+  user: AuthUser | null;
 }
 
 /**
- * Predicted addiction level
+ * All fields are boolean toggles representing behavioral patterns
  */
+export interface ToggleBehaviorInput {
+  /** Uses phone/screen more than 6 hours a day */
+  highScreenTime: boolean;
+  /** Spends 3+ hours on social media daily */
+  heavySocialMedia: boolean;
+  /** Games for 2+ hours daily */
+  gaming: boolean;
+  /** Sleeps less than 6 hours per night */
+  poorSleep: boolean;
+  /** Wakes up 2+ times at night to check phone */
+  nightPhoneChecks: boolean;
+  /** Checks apps more than 10 times per hour */
+  compulsiveChecking: boolean;
+  /** Regularly uses phone after 11 PM */
+  lateNightUsage: boolean;
+  /** Receives 100+ notifications per day */
+  highNotifications: boolean;
+  /** Streams video for 3+ hours daily */
+  heavyStreaming: boolean;
+  /** User age in years */
+  age: number;
+}
+
 export type PredictionResultAddictionLevel =
   (typeof PredictionResultAddictionLevel)[keyof typeof PredictionResultAddictionLevel];
 
@@ -66,21 +78,16 @@ export interface FeatureImportance {
 }
 
 export interface PredictionResult {
-  /** Predicted addiction level */
   addictionLevel: PredictionResultAddictionLevel;
-  /** Risk score from 0 to 100 */
   riskScore: number;
-  /** Model confidence from 0 to 1 */
   confidenceScore: number;
   contributingFactors: Factor[];
   recommendations: string[];
   featureImportances: FeatureImportance[];
-  /** Alert message if addiction level is high or severe */
   alert?: string;
 }
 
 export interface DailyUsage {
-  /** ISO date string */
   date: string;
   screenTimeHours: number;
   socialMediaHours: number;
@@ -89,7 +96,6 @@ export interface DailyUsage {
 }
 
 export interface TrendInput {
-  /** Historical daily usage data (at least 7 days) */
   weeklyData: DailyUsage[];
 }
 
@@ -124,11 +130,105 @@ export interface TrendResult {
 }
 
 export interface SampleDataResponse {
-  behaviorInput: BehaviorInput;
+  behaviorInput: ToggleBehaviorInput;
   weeklyData: DailyUsage[];
+}
+
+export interface CheckinInput {
+  highScreenTime: boolean;
+  heavySocialMedia: boolean;
+  gaming: boolean;
+  poorSleep: boolean;
+  nightPhoneChecks: boolean;
+  compulsiveChecking: boolean;
+  lateNightUsage: boolean;
+  highNotifications: boolean;
+  heavyStreaming: boolean;
+  age: number;
+}
+
+export type CheckinResultAddictionLevel =
+  (typeof CheckinResultAddictionLevel)[keyof typeof CheckinResultAddictionLevel];
+
+export const CheckinResultAddictionLevel = {
+  low: "low",
+  moderate: "moderate",
+  high: "high",
+  severe: "severe",
+} as const;
+
+export interface CheckinResult {
+  checkinId: string;
+  pointsEarned: number;
+  bonusPoints: number;
+  totalPoints: number;
+  currentStreak: number;
+  longestStreak: number;
+  streakBonus: boolean;
+  addictionLevel: CheckinResultAddictionLevel;
+  riskScore: number;
+  message: string;
+  recommendations: string[];
+}
+
+export interface CheckinSummary {
+  id: string;
+  date: string;
+  addictionLevel: string;
+  riskScore: number;
+  pointsEarned: number;
+  createdAt: string;
+}
+
+export interface CheckinHistoryResponse {
+  checkins: CheckinSummary[];
+  totalCount: number;
+}
+
+export interface StreakInfo {
+  currentStreak: number;
+  longestStreak: number;
+  totalPoints: number;
+  totalCheckins: number;
+  level: string;
+  levelProgress: number;
+  nextLevelPoints: number;
+}
+
+export interface RiskTrendPoint {
+  date: string;
+  riskScore: number;
+  addictionLevel: string;
+}
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  earned: boolean;
+  earnedAt?: string | null;
+}
+
+export interface DashboardData {
+  user: AuthUser;
+  streak: StreakInfo;
+  recentCheckins: CheckinSummary[];
+  riskTrend: RiskTrendPoint[];
+  achievements: Achievement[];
+  todayCheckinDone: boolean;
+  weeklyImprovement?: number | null;
 }
 
 export interface ErrorResponse {
   error: string;
   details?: string;
 }
+
+export type BeginBrowserLoginParams = {
+  returnTo?: string;
+};
+
+export type GetCheckinHistoryParams = {
+  limit?: number;
+};

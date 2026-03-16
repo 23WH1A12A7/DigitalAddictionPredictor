@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,34 +15,62 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Analyzes behavioral data and predicts addiction severity using ML
- * @summary Predict digital addiction level
+ * @summary Get the currently authenticated user
  */
-export const PredictAddictionBody = zod.object({
-  screenTimeHours: zod.number().describe("Total daily screen time in hours"),
-  socialMediaHours: zod.number().describe("Daily social media usage in hours"),
-  gamingHours: zod.number().describe("Daily gaming time in hours"),
-  sleepHours: zod.number().describe("Average sleep duration in hours"),
-  wakeUpCount: zod
-    .number()
-    .describe("Number of times waking up to check phone at night"),
-  appsCheckedPerHour: zod.number().describe("Average app checks per hour"),
-  lateNightUsage: zod
-    .boolean()
-    .describe("Whether user uses phone after 11 PM regularly"),
-  age: zod.number().describe("User age in years"),
-  notificationsPerDay: zod
-    .number()
-    .describe("Average notifications received per day"),
-  streamingHours: zod.number().describe("Daily video streaming in hours"),
+export const GetCurrentAuthUserResponse = zod.object({
+  user: zod
+    .union([
+      zod.object({
+        id: zod.string(),
+        email: zod.string().nullish(),
+        firstName: zod.string().nullish(),
+        lastName: zod.string().nullish(),
+        profileImageUrl: zod.string().nullish(),
+      }),
+      zod.null(),
+    ])
+    .nullable(),
 });
 
+/**
+ * @summary Start the browser OIDC login flow
+ */
+export const BeginBrowserLoginQueryParams = zod.object({
+  returnTo: zod.coerce.string().optional(),
+});
+
+/**
+ * @summary Predict digital addiction level from toggle inputs
+ */
+export const PredictAddictionBody = zod
+  .object({
+    highScreenTime: zod
+      .boolean()
+      .describe("Uses phone\/screen more than 6 hours a day"),
+    heavySocialMedia: zod
+      .boolean()
+      .describe("Spends 3+ hours on social media daily"),
+    gaming: zod.boolean().describe("Games for 2+ hours daily"),
+    poorSleep: zod.boolean().describe("Sleeps less than 6 hours per night"),
+    nightPhoneChecks: zod
+      .boolean()
+      .describe("Wakes up 2+ times at night to check phone"),
+    compulsiveChecking: zod
+      .boolean()
+      .describe("Checks apps more than 10 times per hour"),
+    lateNightUsage: zod.boolean().describe("Regularly uses phone after 11 PM"),
+    highNotifications: zod
+      .boolean()
+      .describe("Receives 100+ notifications per day"),
+    heavyStreaming: zod.boolean().describe("Streams video for 3+ hours daily"),
+    age: zod.number().describe("User age in years"),
+  })
+  .describe("All fields are boolean toggles representing behavioral patterns");
+
 export const PredictAddictionResponse = zod.object({
-  addictionLevel: zod
-    .enum(["low", "moderate", "high", "severe"])
-    .describe("Predicted addiction level"),
-  riskScore: zod.number().describe("Risk score from 0 to 100"),
-  confidenceScore: zod.number().describe("Model confidence from 0 to 1"),
+  addictionLevel: zod.enum(["low", "moderate", "high", "severe"]),
+  riskScore: zod.number(),
+  confidenceScore: zod.number(),
   contributingFactors: zod.array(
     zod.object({
       name: zod.string(),
@@ -58,28 +85,22 @@ export const PredictAddictionResponse = zod.object({
       importance: zod.number(),
     }),
   ),
-  alert: zod
-    .string()
-    .optional()
-    .describe("Alert message if addiction level is high or severe"),
+  alert: zod.string().optional(),
 });
 
 /**
- * Performs time-series analysis and forecasts future addiction risk
  * @summary Analyze usage trends and forecast
  */
 export const AnalyzeTrendsBody = zod.object({
-  weeklyData: zod
-    .array(
-      zod.object({
-        date: zod.string().describe("ISO date string"),
-        screenTimeHours: zod.number(),
-        socialMediaHours: zod.number(),
-        sleepHours: zod.number(),
-        riskScore: zod.number().optional(),
-      }),
-    )
-    .describe("Historical daily usage data (at least 7 days)"),
+  weeklyData: zod.array(
+    zod.object({
+      date: zod.string(),
+      screenTimeHours: zod.number(),
+      socialMediaHours: zod.number(),
+      sleepHours: zod.number(),
+      riskScore: zod.number().optional(),
+    }),
+  ),
 });
 
 export const AnalyzeTrendsResponse = zod.object({
@@ -102,37 +123,148 @@ export const AnalyzeTrendsResponse = zod.object({
 });
 
 /**
- * Returns example data for demonstration purposes
  * @summary Get sample behavioral data
  */
 export const GetSampleDataResponse = zod.object({
-  behaviorInput: zod.object({
-    screenTimeHours: zod.number().describe("Total daily screen time in hours"),
-    socialMediaHours: zod
-      .number()
-      .describe("Daily social media usage in hours"),
-    gamingHours: zod.number().describe("Daily gaming time in hours"),
-    sleepHours: zod.number().describe("Average sleep duration in hours"),
-    wakeUpCount: zod
-      .number()
-      .describe("Number of times waking up to check phone at night"),
-    appsCheckedPerHour: zod.number().describe("Average app checks per hour"),
-    lateNightUsage: zod
-      .boolean()
-      .describe("Whether user uses phone after 11 PM regularly"),
-    age: zod.number().describe("User age in years"),
-    notificationsPerDay: zod
-      .number()
-      .describe("Average notifications received per day"),
-    streamingHours: zod.number().describe("Daily video streaming in hours"),
-  }),
+  behaviorInput: zod
+    .object({
+      highScreenTime: zod
+        .boolean()
+        .describe("Uses phone\/screen more than 6 hours a day"),
+      heavySocialMedia: zod
+        .boolean()
+        .describe("Spends 3+ hours on social media daily"),
+      gaming: zod.boolean().describe("Games for 2+ hours daily"),
+      poorSleep: zod.boolean().describe("Sleeps less than 6 hours per night"),
+      nightPhoneChecks: zod
+        .boolean()
+        .describe("Wakes up 2+ times at night to check phone"),
+      compulsiveChecking: zod
+        .boolean()
+        .describe("Checks apps more than 10 times per hour"),
+      lateNightUsage: zod
+        .boolean()
+        .describe("Regularly uses phone after 11 PM"),
+      highNotifications: zod
+        .boolean()
+        .describe("Receives 100+ notifications per day"),
+      heavyStreaming: zod
+        .boolean()
+        .describe("Streams video for 3+ hours daily"),
+      age: zod.number().describe("User age in years"),
+    })
+    .describe(
+      "All fields are boolean toggles representing behavioral patterns",
+    ),
   weeklyData: zod.array(
     zod.object({
-      date: zod.string().describe("ISO date string"),
+      date: zod.string(),
       screenTimeHours: zod.number(),
       socialMediaHours: zod.number(),
       sleepHours: zod.number(),
       riskScore: zod.number().optional(),
     }),
   ),
+});
+
+/**
+ * @summary Submit a daily check-in with behavioral toggles
+ */
+export const SubmitCheckinBody = zod.object({
+  highScreenTime: zod.boolean(),
+  heavySocialMedia: zod.boolean(),
+  gaming: zod.boolean(),
+  poorSleep: zod.boolean(),
+  nightPhoneChecks: zod.boolean(),
+  compulsiveChecking: zod.boolean(),
+  lateNightUsage: zod.boolean(),
+  highNotifications: zod.boolean(),
+  heavyStreaming: zod.boolean(),
+  age: zod.number(),
+});
+
+export const SubmitCheckinResponse = zod.object({
+  checkinId: zod.string(),
+  pointsEarned: zod.number(),
+  bonusPoints: zod.number(),
+  totalPoints: zod.number(),
+  currentStreak: zod.number(),
+  longestStreak: zod.number(),
+  streakBonus: zod.boolean(),
+  addictionLevel: zod.enum(["low", "moderate", "high", "severe"]),
+  riskScore: zod.number(),
+  message: zod.string(),
+  recommendations: zod.array(zod.string()),
+});
+
+/**
+ * @summary Get the user's check-in history
+ */
+export const GetCheckinHistoryQueryParams = zod.object({
+  limit: zod.coerce.number().optional(),
+});
+
+export const GetCheckinHistoryResponse = zod.object({
+  checkins: zod.array(
+    zod.object({
+      id: zod.string(),
+      date: zod.string(),
+      addictionLevel: zod.string(),
+      riskScore: zod.number(),
+      pointsEarned: zod.number(),
+      createdAt: zod.string(),
+    }),
+  ),
+  totalCount: zod.number(),
+});
+
+/**
+ * @summary Get complete dashboard data for the user
+ */
+export const GetDashboardResponse = zod.object({
+  user: zod.object({
+    id: zod.string(),
+    email: zod.string().nullish(),
+    firstName: zod.string().nullish(),
+    lastName: zod.string().nullish(),
+    profileImageUrl: zod.string().nullish(),
+  }),
+  streak: zod.object({
+    currentStreak: zod.number(),
+    longestStreak: zod.number(),
+    totalPoints: zod.number(),
+    totalCheckins: zod.number(),
+    level: zod.string(),
+    levelProgress: zod.number(),
+    nextLevelPoints: zod.number(),
+  }),
+  recentCheckins: zod.array(
+    zod.object({
+      id: zod.string(),
+      date: zod.string(),
+      addictionLevel: zod.string(),
+      riskScore: zod.number(),
+      pointsEarned: zod.number(),
+      createdAt: zod.string(),
+    }),
+  ),
+  riskTrend: zod.array(
+    zod.object({
+      date: zod.string(),
+      riskScore: zod.number(),
+      addictionLevel: zod.string(),
+    }),
+  ),
+  achievements: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      description: zod.string(),
+      icon: zod.string(),
+      earned: zod.boolean(),
+      earnedAt: zod.string().nullish(),
+    }),
+  ),
+  todayCheckinDone: zod.boolean(),
+  weeklyImprovement: zod.number().nullish(),
 });

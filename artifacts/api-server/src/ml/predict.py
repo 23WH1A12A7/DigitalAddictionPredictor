@@ -1,82 +1,60 @@
 #!/usr/bin/env python3
 """
 AI-Based Digital Addiction Predictor
-Uses RandomForest classifier trained on synthetic behavioral data
+Accepts boolean toggle inputs and uses GradientBoosting classifier
 """
 import sys
 import json
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
 import warnings
 warnings.filterwarnings('ignore')
 
 FEATURE_NAMES = [
-    'screenTimeHours',
-    'socialMediaHours',
-    'gamingHours',
-    'sleepHours',
-    'wakeUpCount',
-    'appsCheckedPerHour',
-    'lateNightUsage',
-    'age',
-    'notificationsPerDay',
-    'streamingHours'
+    'highScreenTime', 'heavySocialMedia', 'gaming', 'poorSleep',
+    'nightPhoneChecks', 'compulsiveChecking', 'lateNightUsage',
+    'highNotifications', 'heavyStreaming', 'age'
 ]
 
 FEATURE_LABELS = {
-    'screenTimeHours': 'Screen Time',
-    'socialMediaHours': 'Social Media Usage',
-    'gamingHours': 'Gaming Hours',
-    'sleepHours': 'Sleep Duration',
-    'wakeUpCount': 'Nighttime Phone Checks',
-    'appsCheckedPerHour': 'App Checks per Hour',
-    'lateNightUsage': 'Late Night Usage',
-    'age': 'Age',
-    'notificationsPerDay': 'Daily Notifications',
-    'streamingHours': 'Streaming Hours'
+    'highScreenTime': 'Excessive Screen Time (6h+)',
+    'heavySocialMedia': 'Heavy Social Media (3h+)',
+    'gaming': 'Gaming (2h+)',
+    'poorSleep': 'Poor Sleep (<6h)',
+    'nightPhoneChecks': 'Nighttime Phone Checks',
+    'compulsiveChecking': 'Compulsive App Checking',
+    'lateNightUsage': 'Late Night Usage (after 11PM)',
+    'highNotifications': 'High Notifications (100+/day)',
+    'heavyStreaming': 'Heavy Streaming (3h+)',
+    'age': 'Age Factor'
 }
 
 LEVELS = ['low', 'moderate', 'high', 'severe']
 
-def generate_synthetic_data(n=1000, seed=42):
+def generate_synthetic_data(n=2000, seed=42):
     rng = np.random.RandomState(seed)
 
-    screen_time = rng.uniform(1, 16, n)
-    social_media = rng.uniform(0, 8, n)
-    gaming = rng.uniform(0, 6, n)
-    sleep = rng.uniform(3, 10, n)
-    wake_up = rng.randint(0, 10, n)
-    apps_per_hour = rng.uniform(0, 30, n)
-    late_night = rng.randint(0, 2, n)
-    age = rng.randint(13, 35, n)
-    notifications = rng.randint(20, 500, n)
-    streaming = rng.uniform(0, 6, n)
+    # Boolean features (9) + age (1)
+    toggles = rng.randint(0, 2, (n, 9)).astype(float)
+    ages = rng.randint(13, 40, n).astype(float)
+    X = np.column_stack([toggles, ages])
 
-    X = np.stack([
-        screen_time, social_media, gaming, sleep,
-        wake_up, apps_per_hour, late_night, age,
-        notifications, streaming
-    ], axis=1)
+    # Risk score based on toggles
+    # Weights: screenTime(2.0), socialMedia(2.0), gaming(0.8), sleep(1.5),
+    #          nightChecks(1.0), compulsive(0.8), lateNight(0.5),
+    #          notifications(0.3), streaming(0.6)
+    weights = np.array([2.0, 2.0, 0.8, 1.5, 1.0, 0.8, 0.5, 0.3, 0.6])
+    max_possible = weights.sum()  # ~9.5
+    risk_raw = (toggles * weights).sum(axis=1) / max_possible * 100
 
-    # Compute risk score for labeling
-    risk = (
-        screen_time / 16.0 * 30 +
-        social_media / 8.0 * 25 +
-        gaming / 6.0 * 10 +
-        (1 - sleep / 10.0) * 15 +
-        wake_up / 10.0 * 10 +
-        apps_per_hour / 30.0 * 5 +
-        late_night * 3 +
-        notifications / 500.0 * 2
-    )
-    noise = rng.normal(0, 3, n)
-    risk = np.clip(risk + noise, 0, 100)
+    noise = rng.normal(0, 5, n)
+    risk = np.clip(risk_raw + noise, 0, 100)
 
-    y = np.where(risk < 30, 0,
+    y = np.where(risk < 25, 0,
         np.where(risk < 50, 1,
-        np.where(risk < 70, 2, 3)))
+        np.where(risk < 75, 2, 3)))
 
     return X, y
 
@@ -85,97 +63,59 @@ def train_model():
     model = Pipeline([
         ('scaler', StandardScaler()),
         ('clf', GradientBoostingClassifier(
-            n_estimators=150,
-            max_depth=4,
-            learning_rate=0.1,
-            random_state=42
+            n_estimators=150, max_depth=4,
+            learning_rate=0.1, random_state=42
         ))
     ])
     model.fit(X, y)
     return model
 
-def compute_risk_score(features: dict) -> float:
-    screen = features['screenTimeHours']
-    social = features['socialMediaHours']
-    gaming = features['gamingHours']
-    sleep = features['sleepHours']
-    wake = features['wakeUpCount']
-    apps = features['appsCheckedPerHour']
-    late = 1 if features['lateNightUsage'] else 0
-    notif = features['notificationsPerDay']
-    streaming = features['streamingHours']
+def compute_risk_score(inp: dict) -> float:
+    weights = {
+        'highScreenTime': 22.0, 'heavySocialMedia': 22.0,
+        'gaming': 8.5, 'poorSleep': 16.0, 'nightPhoneChecks': 11.0,
+        'compulsiveChecking': 8.5, 'lateNightUsage': 5.5,
+        'highNotifications': 3.0, 'heavyStreaming': 6.5
+    }
+    total = sum(weights.values())
+    score = sum(weights[k] * (1 if inp.get(k) else 0) for k in weights)
+    return round(min(score / total * 100, 100.0), 1)
 
-    risk = (
-        min(screen / 16.0, 1.0) * 30 +
-        min(social / 8.0, 1.0) * 25 +
-        min(gaming / 6.0, 1.0) * 10 +
-        max(1 - sleep / 10.0, 0) * 15 +
-        min(wake / 10.0, 1.0) * 10 +
-        min(apps / 30.0, 1.0) * 5 +
-        late * 3 +
-        min(notif / 500.0, 1.0) * 2
-    )
-    return min(round(risk, 1), 100.0)
-
-def get_contributing_factors(features: dict) -> list:
+def get_contributing_factors(inp: dict) -> list:
     factors = []
-
-    if features['screenTimeHours'] >= 8:
-        factors.append({'name': 'Excessive Screen Time', 'value': features['screenTimeHours'], 'severity': 'high'})
-    elif features['screenTimeHours'] >= 5:
-        factors.append({'name': 'Moderate Screen Time', 'value': features['screenTimeHours'], 'severity': 'moderate'})
-    else:
-        factors.append({'name': 'Screen Time', 'value': features['screenTimeHours'], 'severity': 'low'})
-
-    if features['socialMediaHours'] >= 4:
-        factors.append({'name': 'Heavy Social Media Use', 'value': features['socialMediaHours'], 'severity': 'high'})
-    elif features['socialMediaHours'] >= 2:
-        factors.append({'name': 'Social Media Use', 'value': features['socialMediaHours'], 'severity': 'moderate'})
-
-    if features['sleepHours'] <= 5:
-        factors.append({'name': 'Severe Sleep Deprivation', 'value': features['sleepHours'], 'severity': 'high'})
-    elif features['sleepHours'] <= 7:
-        factors.append({'name': 'Insufficient Sleep', 'value': features['sleepHours'], 'severity': 'moderate'})
-    else:
-        factors.append({'name': 'Healthy Sleep', 'value': features['sleepHours'], 'severity': 'low'})
-
-    if features['wakeUpCount'] >= 5:
-        factors.append({'name': 'Frequent Nighttime Checks', 'value': features['wakeUpCount'], 'severity': 'high'})
-    elif features['wakeUpCount'] >= 2:
-        factors.append({'name': 'Occasional Nighttime Checks', 'value': features['wakeUpCount'], 'severity': 'moderate'})
-
-    if features['appsCheckedPerHour'] >= 15:
-        factors.append({'name': 'Compulsive App Checking', 'value': features['appsCheckedPerHour'], 'severity': 'high'})
-    elif features['appsCheckedPerHour'] >= 8:
-        factors.append({'name': 'Frequent App Checking', 'value': features['appsCheckedPerHour'], 'severity': 'moderate'})
-
-    if features['lateNightUsage']:
-        factors.append({'name': 'Late Night Phone Use', 'value': 1, 'severity': 'high'})
-
+    mapping = [
+        ('highScreenTime', 'Excessive Screen Time (6h+)', 'high'),
+        ('heavySocialMedia', 'Heavy Social Media Use (3h+)', 'high'),
+        ('poorSleep', 'Poor Sleep (<6h/night)', 'high'),
+        ('nightPhoneChecks', 'Nighttime Phone Checks', 'moderate'),
+        ('compulsiveChecking', 'Compulsive App Checking (10+/hr)', 'moderate'),
+        ('lateNightUsage', 'Late Night Usage', 'moderate'),
+        ('gaming', 'Excessive Gaming (2h+)', 'moderate'),
+        ('heavyStreaming', 'Heavy Video Streaming', 'low'),
+        ('highNotifications', 'High Notification Volume', 'low'),
+    ]
+    for key, name, severity in mapping:
+        if inp.get(key):
+            factors.append({'name': name, 'value': 1, 'severity': severity})
     return factors
 
-def get_recommendations(level: str, features: dict) -> list:
+def get_recommendations(level: str, inp: dict) -> list:
     recs = []
-
-    if features['screenTimeHours'] >= 6:
-        recs.append('Set daily screen time limits using your device\'s built-in digital wellness tools')
-    if features['socialMediaHours'] >= 3:
-        recs.append('Schedule specific social media times (e.g., 30 min morning, 30 min evening only)')
-    if features['sleepHours'] < 7:
-        recs.append('Establish a strict sleep schedule — aim for 7-9 hours per night')
-    if features['wakeUpCount'] >= 2:
-        recs.append('Place your phone in another room or use "Do Not Disturb" mode during sleep')
-    if features['lateNightUsage']:
-        recs.append('Create a digital curfew — no screens 1 hour before bedtime')
-    if features['appsCheckedPerHour'] >= 10:
-        recs.append('Turn off non-essential notifications to reduce compulsive checking behavior')
+    if inp.get('highScreenTime'):
+        recs.append('Set a daily 4-hour screen time limit using your device\'s Digital Wellness settings')
+    if inp.get('heavySocialMedia'):
+        recs.append('Use app timers to limit social media to 60 min/day — try two 30-min sessions')
+    if inp.get('poorSleep'):
+        recs.append('Commit to 7-9 hours of sleep — set a consistent bedtime alarm')
+    if inp.get('nightPhoneChecks'):
+        recs.append('Put your phone in another room before sleeping to prevent night-time checks')
+    if inp.get('lateNightUsage'):
+        recs.append('Activate Night Mode and enforce a device-free hour before bed')
+    if inp.get('compulsiveChecking'):
+        recs.append('Turn off all non-essential notifications to break the compulsive checking cycle')
     if level in ['high', 'severe']:
-        recs.append('Consider speaking with a mental health professional about digital wellness strategies')
-        recs.append('Try a "digital detox" one day per week to reset habits')
-    if features['gamingHours'] >= 3:
-        recs.append('Balance gaming with physical activity — aim for 30 minutes of exercise daily')
-
-    recs.append('Track your daily usage with a journal to build self-awareness')
+        recs.append('Consider a structured "Digital Detox" weekend once a month')
+    recs.append('Track your daily digital habits and celebrate improvements in your streak!')
     return recs[:6]
 
 def get_feature_importances(model) -> list:
@@ -190,37 +130,30 @@ def get_feature_importances(model) -> list:
     result.sort(key=lambda x: x['importance'], reverse=True)
     return result
 
-def predict(input_data: dict) -> dict:
+def predict(inp: dict) -> dict:
     model = train_model()
-
-    features_vec = np.array([[
-        input_data['screenTimeHours'],
-        input_data['socialMediaHours'],
-        input_data['gamingHours'],
-        input_data['sleepHours'],
-        input_data['wakeUpCount'],
-        input_data['appsCheckedPerHour'],
-        1 if input_data['lateNightUsage'] else 0,
-        input_data['age'],
-        input_data['notificationsPerDay'],
-        input_data['streamingHours']
+    vec = np.array([[
+        1 if inp.get('highScreenTime') else 0,
+        1 if inp.get('heavySocialMedia') else 0,
+        1 if inp.get('gaming') else 0,
+        1 if inp.get('poorSleep') else 0,
+        1 if inp.get('nightPhoneChecks') else 0,
+        1 if inp.get('compulsiveChecking') else 0,
+        1 if inp.get('lateNightUsage') else 0,
+        1 if inp.get('highNotifications') else 0,
+        1 if inp.get('heavyStreaming') else 0,
+        float(inp.get('age', 22))
     ]])
 
-    pred_class = model.predict(features_vec)[0]
-    pred_proba = model.predict_proba(features_vec)[0]
+    pred_class = int(model.predict(vec)[0])
+    pred_proba = model.predict_proba(vec)[0]
 
     level = LEVELS[pred_class]
     confidence = round(float(pred_proba[pred_class]), 3)
-    risk_score = compute_risk_score(input_data)
-    factors = get_contributing_factors(input_data)
-    recommendations = get_recommendations(level, input_data)
+    risk_score = compute_risk_score(inp)
+    factors = get_contributing_factors(inp)
+    recommendations = get_recommendations(level, inp)
     importances = get_feature_importances(model)
-
-    alert = None
-    if level == 'severe':
-        alert = '⚠️ SEVERE RISK: Your digital usage patterns indicate a serious addiction risk. Immediate intervention is recommended.'
-    elif level == 'high':
-        alert = '⚠️ HIGH RISK: Significant signs of digital addiction detected. Consider professional guidance.'
 
     result = {
         'addictionLevel': level,
@@ -230,18 +163,17 @@ def predict(input_data: dict) -> dict:
         'recommendations': recommendations,
         'featureImportances': importances,
     }
-    if alert:
-        result['alert'] = alert
-
+    if level == 'severe':
+        result['alert'] = '⚠️ SEVERE: Your behavioral patterns strongly indicate digital addiction. Seek professional support.'
+    elif level == 'high':
+        result['alert'] = '⚠️ HIGH RISK: Significant digital addiction indicators detected. Take action now.'
     return result
 
 if __name__ == '__main__':
     try:
         raw = sys.stdin.read()
-        input_data = json.loads(raw)
-        result = predict(input_data)
-        print(json.dumps(result))
+        inp = json.loads(raw)
+        print(json.dumps(predict(inp)))
     except Exception as e:
-        error = {'error': str(e)}
-        print(json.dumps(error), file=sys.stderr)
+        print(json.dumps({'error': str(e)}), file=sys.stderr)
         sys.exit(1)

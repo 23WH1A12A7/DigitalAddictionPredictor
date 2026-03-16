@@ -11,13 +11,16 @@ tags:
     description: Health operations
   - name: prediction
     description: Addiction prediction and analysis
+  - name: gamification
+    description: Streaks, points, and progress tracking
+  - name: Auth
+    description: Browser authentication endpoints
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -26,18 +29,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      responses:
+        "200":
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserEnvelope"
+
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the OIDC authorization endpoint.
+
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      responses:
+        "302":
+          description: Redirect after login.
+
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      responses:
+        "302":
+          description: Redirect to the OIDC provider logout URL.
+
   /predict:
     post:
       operationId: predictAddiction
       tags: [prediction]
-      summary: Predict digital addiction level
-      description: Analyzes behavioral data and predicts addiction severity using ML
+      summary: Predict digital addiction level from toggle inputs
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BehaviorInput"
+              $ref: "#/components/schemas/ToggleBehaviorInput"
       responses:
         "200":
           description: Prediction result
@@ -57,7 +105,6 @@ paths:
       operationId: analyzeTrends
       tags: [prediction]
       summary: Analyze usage trends and forecast
-      description: Performs time-series analysis and forecasts future addiction risk
       requestBody:
         required: true
         content:
@@ -71,19 +118,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TrendResult"
-        "400":
-          description: Invalid input
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
 
   /sample-data:
     get:
       operationId: getSampleData
       tags: [prediction]
       summary: Get sample behavioral data
-      description: Returns example data for demonstration purposes
       responses:
         "200":
           description: Sample data
@@ -92,6 +132,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/SampleDataResponse"
 
+  /checkin:
+    post:
+      operationId: submitCheckin
+      tags: [gamification]
+      summary: Submit a daily check-in with behavioral toggles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckinInput"
+      responses:
+        "200":
+          description: Checkin saved with points and streak update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinResult"
+        "400":
+          description: Already checked in today or invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /checkin/history:
+    get:
+      operationId: getCheckinHistory
+      tags: [gamification]
+      summary: Get the user's check-in history
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Check-in history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinHistoryResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [gamification]
+      summary: Get complete dashboard data for the user
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardData"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -99,53 +214,82 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
-    BehaviorInput:
+    AuthUser:
       type: object
       properties:
-        screenTimeHours:
-          type: number
-          description: Total daily screen time in hours
-        socialMediaHours:
-          type: number
-          description: Daily social media usage in hours
-        gamingHours:
-          type: number
-          description: Daily gaming time in hours
-        sleepHours:
-          type: number
-          description: Average sleep duration in hours
-        wakeUpCount:
-          type: integer
-          description: Number of times waking up to check phone at night
-        appsCheckedPerHour:
-          type: number
-          description: Average app checks per hour
+        id:
+          type: string
+        email:
+          type: string
+          nullable: true
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+        profileImageUrl:
+          type: string
+          nullable: true
+      required: [id]
+
+    AuthUserEnvelope:
+      type: object
+      properties:
+        user:
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+      required: [user]
+
+    ToggleBehaviorInput:
+      type: object
+      description: All fields are boolean toggles representing behavioral patterns
+      properties:
+        highScreenTime:
+          type: boolean
+          description: Uses phone/screen more than 6 hours a day
+        heavySocialMedia:
+          type: boolean
+          description: Spends 3+ hours on social media daily
+        gaming:
+          type: boolean
+          description: Games for 2+ hours daily
+        poorSleep:
+          type: boolean
+          description: Sleeps less than 6 hours per night
+        nightPhoneChecks:
+          type: boolean
+          description: Wakes up 2+ times at night to check phone
+        compulsiveChecking:
+          type: boolean
+          description: Checks apps more than 10 times per hour
         lateNightUsage:
           type: boolean
-          description: Whether user uses phone after 11 PM regularly
+          description: Regularly uses phone after 11 PM
+        highNotifications:
+          type: boolean
+          description: Receives 100+ notifications per day
+        heavyStreaming:
+          type: boolean
+          description: Streams video for 3+ hours daily
         age:
           type: integer
           description: User age in years
-        notificationsPerDay:
-          type: integer
-          description: Average notifications received per day
-        streamingHours:
-          type: number
-          description: Daily video streaming in hours
       required:
-        - screenTimeHours
-        - socialMediaHours
-        - gamingHours
-        - sleepHours
-        - wakeUpCount
-        - appsCheckedPerHour
+        - highScreenTime
+        - heavySocialMedia
+        - gaming
+        - poorSleep
+        - nightPhoneChecks
+        - compulsiveChecking
         - lateNightUsage
+        - highNotifications
+        - heavyStreaming
         - age
-        - notificationsPerDay
-        - streamingHours
 
     PredictionResult:
       type: object
@@ -153,13 +297,10 @@ components:
         addictionLevel:
           type: string
           enum: [low, moderate, high, severe]
-          description: Predicted addiction level
         riskScore:
           type: number
-          description: Risk score from 0 to 100
         confidenceScore:
           type: number
-          description: Model confidence from 0 to 1
         contributingFactors:
           type: array
           items:
@@ -174,7 +315,6 @@ components:
             $ref: "#/components/schemas/FeatureImportance"
         alert:
           type: string
-          description: Alert message if addiction level is high or severe
       required:
         - addictionLevel
         - riskScore
@@ -193,10 +333,7 @@ components:
         severity:
           type: string
           enum: [low, moderate, high]
-      required:
-        - name
-        - value
-        - severity
+      required: [name, value, severity]
 
     FeatureImportance:
       type: object
@@ -205,9 +342,7 @@ components:
           type: string
         importance:
           type: number
-      required:
-        - feature
-        - importance
+      required: [feature, importance]
 
     TrendInput:
       type: object
@@ -216,16 +351,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DailyUsage"
-          description: Historical daily usage data (at least 7 days)
-      required:
-        - weeklyData
+      required: [weeklyData]
 
     DailyUsage:
       type: object
       properties:
         date:
           type: string
-          description: ISO date string
         screenTimeHours:
           type: number
         socialMediaHours:
@@ -234,11 +366,7 @@ components:
           type: number
         riskScore:
           type: number
-      required:
-        - date
-        - screenTimeHours
-        - socialMediaHours
-        - sleepHours
+      required: [date, screenTimeHours, socialMediaHours, sleepHours]
 
     TrendResult:
       type: object
@@ -261,20 +389,12 @@ components:
               type: number
             riskScore:
               type: number
-          required:
-            - screenTimeHours
-            - socialMediaHours
-            - sleepHours
-            - riskScore
+          required: [screenTimeHours, socialMediaHours, sleepHours, riskScore]
         insights:
           type: array
           items:
             type: string
-      required:
-        - trend
-        - forecastedRisk
-        - weeklyAverage
-        - insights
+      required: [trend, forecastedRisk, weeklyAverage, insights]
 
     ForecastPoint:
       type: object
@@ -287,24 +407,209 @@ components:
           type: number
         upper:
           type: number
-      required:
-        - date
-        - predictedRiskScore
-        - lower
-        - upper
+      required: [date, predictedRiskScore, lower, upper]
 
     SampleDataResponse:
       type: object
       properties:
         behaviorInput:
-          $ref: "#/components/schemas/BehaviorInput"
+          $ref: "#/components/schemas/ToggleBehaviorInput"
         weeklyData:
           type: array
           items:
             $ref: "#/components/schemas/DailyUsage"
+      required: [behaviorInput, weeklyData]
+
+    CheckinInput:
+      type: object
+      properties:
+        highScreenTime:
+          type: boolean
+        heavySocialMedia:
+          type: boolean
+        gaming:
+          type: boolean
+        poorSleep:
+          type: boolean
+        nightPhoneChecks:
+          type: boolean
+        compulsiveChecking:
+          type: boolean
+        lateNightUsage:
+          type: boolean
+        highNotifications:
+          type: boolean
+        heavyStreaming:
+          type: boolean
+        age:
+          type: integer
       required:
-        - behaviorInput
-        - weeklyData
+        - highScreenTime
+        - heavySocialMedia
+        - gaming
+        - poorSleep
+        - nightPhoneChecks
+        - compulsiveChecking
+        - lateNightUsage
+        - highNotifications
+        - heavyStreaming
+        - age
+
+    CheckinResult:
+      type: object
+      properties:
+        checkinId:
+          type: string
+        pointsEarned:
+          type: integer
+        bonusPoints:
+          type: integer
+        totalPoints:
+          type: integer
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        streakBonus:
+          type: boolean
+        addictionLevel:
+          type: string
+          enum: [low, moderate, high, severe]
+        riskScore:
+          type: number
+        message:
+          type: string
+        recommendations:
+          type: array
+          items:
+            type: string
+      required:
+        - checkinId
+        - pointsEarned
+        - bonusPoints
+        - totalPoints
+        - currentStreak
+        - longestStreak
+        - streakBonus
+        - addictionLevel
+        - riskScore
+        - message
+        - recommendations
+
+    CheckinHistoryResponse:
+      type: object
+      properties:
+        checkins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckinSummary"
+        totalCount:
+          type: integer
+      required: [checkins, totalCount]
+
+    CheckinSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        date:
+          type: string
+        addictionLevel:
+          type: string
+        riskScore:
+          type: number
+        pointsEarned:
+          type: integer
+        createdAt:
+          type: string
+      required: [id, date, addictionLevel, riskScore, pointsEarned, createdAt]
+
+    DashboardData:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUser"
+        streak:
+          $ref: "#/components/schemas/StreakInfo"
+        recentCheckins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckinSummary"
+        riskTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskTrendPoint"
+        achievements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Achievement"
+        todayCheckinDone:
+          type: boolean
+        weeklyImprovement:
+          type: number
+          nullable: true
+      required:
+        - user
+        - streak
+        - recentCheckins
+        - riskTrend
+        - achievements
+        - todayCheckinDone
+
+    StreakInfo:
+      type: object
+      properties:
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        totalPoints:
+          type: integer
+        totalCheckins:
+          type: integer
+        level:
+          type: string
+        levelProgress:
+          type: number
+        nextLevelPoints:
+          type: integer
+      required:
+        - currentStreak
+        - longestStreak
+        - totalPoints
+        - totalCheckins
+        - level
+        - levelProgress
+        - nextLevelPoints
+
+    RiskTrendPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        riskScore:
+          type: number
+        addictionLevel:
+          type: string
+      required: [date, riskScore, addictionLevel]
+
+    Achievement:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        earned:
+          type: boolean
+        earnedAt:
+          type: string
+          nullable: true
+      required: [id, title, description, icon, earned]
 
     ErrorResponse:
       type: object
@@ -313,5 +618,4 @@ components:
           type: string
         details:
           type: string
-      required:
-        - error
+      required: [error]

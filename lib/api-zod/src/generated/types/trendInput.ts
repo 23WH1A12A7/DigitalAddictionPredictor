@@ -8,6 +8,5 @@
 import type { DailyUsage } from "./dailyUsage";
 
 export interface TrendInput {
-  /** Historical daily usage data (at least 7 days) */
   weeklyData: DailyUsage[];
 }

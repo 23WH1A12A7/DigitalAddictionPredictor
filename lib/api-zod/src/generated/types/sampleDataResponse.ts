@@ -5,10 +5,10 @@
  * AI-Based Digital Addiction Predictor API
  * OpenAPI spec version: 0.1.0
  */
-import type { BehaviorInput } from "./behaviorInput";
 import type { DailyUsage } from "./dailyUsage";
+import type { ToggleBehaviorInput } from "./toggleBehaviorInput";
 
 export interface SampleDataResponse {
-  behaviorInput: BehaviorInput;
+  behaviorInput: ToggleBehaviorInput;
   weeklyData: DailyUsage[];
 }
