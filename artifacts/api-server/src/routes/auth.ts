@@ -4,6 +4,7 @@ import { GetCurrentAuthUserResponse } from "@workspace/api-zod";
 import { db, usersTable } from "@workspace/db";
 import {
   clearSession,
+  getSessionId,
   getOidcConfig,
   createSession,
   SESSION_COOKIE,
@@ -108,7 +109,8 @@ router.get("/callback", async (req: Request, res: Response) => {
 
 router.get("/logout", async (req: Request, res: Response) => {
   const config = await getOidcConfig();
-  await clearSession(req, res);
+  const sid = getSessionId(req);
+  await clearSession(res, sid);
   const endSessionUrl = new URL(`${oidc.serverMetadata(config).end_session_endpoint}`);
   res.redirect(endSessionUrl.href);
 });
